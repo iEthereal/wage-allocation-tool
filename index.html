@@ -25,6 +25,7 @@
   --radius: 18px;
   --radius-sm: 14px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", Arial, sans-serif;
+  --font-scale: 1;
 }
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
@@ -574,6 +575,30 @@ select.field { appearance: auto; }
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
+.font-size-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+}
+.font-size-setting input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+}
+.font-size-value {
+  min-width: 48px;
+  color: var(--primary);
+  font-weight: 900;
+  text-align: right;
+}
+.font-preview {
+  margin-top: 10px;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -858,6 +883,31 @@ textarea {
   .entry-controls { grid-template-columns: minmax(0, 1fr) 52px; }
   .hour-input { font-size: 14px; }
 }
+body { font-size: calc(15px * var(--font-scale)); }
+h1 { font-size: calc(20px * var(--font-scale)); }
+.subtitle { font-size: calc(13px * var(--font-scale)); }
+.month-title { font-size: clamp(calc(20px * var(--font-scale)), 5vw, calc(30px * var(--font-scale))); }
+.badge,
+.month-meta,
+.title-copy span,
+.hint,
+.formula,
+.formula-note,
+.toast { font-size: calc(13px * var(--font-scale)); }
+.formula { font-size: calc(11px * var(--font-scale)); }
+.card-title strong,
+.modal-head strong { font-size: calc(18px * var(--font-scale)); }
+.field,
+.btn,
+.project-tab,
+.entry-name,
+th,
+td,
+.chip,
+.check-item { font-size: calc(14px * var(--font-scale)); }
+.btn.tiny { font-size: calc(12px * var(--font-scale)); }
+.font-preview { font-size: calc(16px * var(--font-scale)); }
+.font-size-value { font-size: calc(14px * var(--font-scale)); }
 @media print {
   .app-header, .month-strip > button, .btn, .modal, .toast { display: none !important; }
   .wrap { max-width: none; padding: 0; }
@@ -1029,6 +1079,18 @@ textarea {
     <div class="modal-body">
       <div class="settings-section">
         <div class="card-title" style="margin-bottom:10px;">
+          <span class="icon-glyph">A</span>
+          <span class="title-copy"><strong>全局字体</strong><span>调整页面文字大小，方便视力不佳时查看</span></span>
+        </div>
+        <div class="font-size-setting">
+          <input id="fontScaleRange" type="range" min="90" max="140" step="5" value="100" aria-label="全局字体大小">
+          <output class="font-size-value" id="fontScaleValue">100%</output>
+          <button class="btn tiny ghost" id="fontScaleResetBtn">默认</button>
+        </div>
+        <div class="font-preview">示例文字：员工工时、项目工资、表格数字</div>
+      </div>
+      <div class="settings-section">
+        <div class="card-title" style="margin-bottom:10px;">
           <span class="icon-glyph">👤</span>
           <span class="title-copy"><strong>员工管理</strong><span>员工长期保存，每个月选择参与人员</span></span>
         </div>
@@ -1058,6 +1120,8 @@ textarea {
 <script>
 const STORAGE_KEY = 'wage_tool_data_v2';
 const OLD_STORAGE_KEY = 'wage_tool_data_v1';
+const FONT_SCALE_KEY = 'wage_tool_font_scale_v1';
+const DEFAULT_FONT_SCALE = 100;
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
 let state = { employees: [], months: {} };
 let currentMonth = '';
@@ -1068,6 +1132,7 @@ let deferredInstallPrompt = null;
 
 function init() {
   loadState();
+  applySavedFontScale();
   currentMonth = pickInitialMonth();
   ensureMonth(currentMonth);
   setupEvents();
@@ -1139,6 +1204,27 @@ function normalizeState() {
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function applySavedFontScale() {
+  applyFontScale(localStorage.getItem(FONT_SCALE_KEY) || DEFAULT_FONT_SCALE);
+}
+
+function clampFontScale(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_FONT_SCALE;
+  return Math.min(140, Math.max(90, Math.round(n / 5) * 5));
+}
+
+function applyFontScale(value, persist = false) {
+  const scale = clampFontScale(value);
+  document.documentElement.style.setProperty('--font-scale', (scale / 100).toFixed(2));
+  const range = document.getElementById('fontScaleRange');
+  const label = document.getElementById('fontScaleValue');
+  if (range) range.value = String(scale);
+  if (label) label.textContent = `${scale}%`;
+  if (persist) localStorage.setItem(FONT_SCALE_KEY, String(scale));
+  scheduleTableFit();
 }
 
 function uid() {
@@ -1597,6 +1683,11 @@ function setupEvents() {
   document.getElementById('clearMonthBtn').addEventListener('click', clearCurrentMonth);
   document.getElementById('clearAllBtn').addEventListener('click', clearAll);
   document.getElementById('installAppBtn').addEventListener('click', installToHomeScreen);
+  document.getElementById('fontScaleRange').addEventListener('input', e => applyFontScale(e.target.value, true));
+  document.getElementById('fontScaleResetBtn').addEventListener('click', () => {
+    applyFontScale(DEFAULT_FONT_SCALE, true);
+    showToast('字体已恢复默认');
+  });
   document.getElementById('modalCopyBtn').addEventListener('click', copyModalText);
   document.getElementById('modalDownloadBtn').addEventListener('click', downloadLatestImage);
   document.querySelectorAll('[data-close-modal]').forEach(btn => btn.addEventListener('click', hideModal));
