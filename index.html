@@ -305,10 +305,21 @@ select.field { appearance: auto; }
   width: 36px;
   height: 36px;
   min-height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #fff;
   background: rgba(255,255,255,.16);
   border: 1px solid rgba(255,255,255,.25);
   font-size: 18px;
+  line-height: 1;
+}
+.btn.header-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  stroke: currentColor;
 }
 .btn:disabled {
   cursor: not-allowed;
@@ -865,6 +876,14 @@ textarea {
         <div class="subtitle">按项目总工资和员工累计工时自动分配</div>
       </div>
       <div class="header-actions">
+        <button class="btn header-icon" id="refreshBtn" title="强制刷新最新资源" aria-label="强制刷新最新资源">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 1-15.4 6.4" />
+            <path d="M3 12A9 9 0 0 1 18.4 5.6" />
+            <path d="M18 2v4h-4" />
+            <path d="M6 22v-4h4" />
+          </svg>
+        </button>
         <button class="btn header-icon" id="settingsBtn" title="设置">⚙</button>
       </div>
     </div>
@@ -1566,6 +1585,7 @@ function renderWages() {
 function setupEvents() {
   document.getElementById('prevMonth').addEventListener('click', () => switchMonth(-1));
   document.getElementById('nextMonth').addEventListener('click', () => switchMonth(1));
+  document.getElementById('refreshBtn').addEventListener('click', forceRefresh);
   document.getElementById('settingsBtn').addEventListener('click', showSettings);
   document.getElementById('addEmployeeBtn').addEventListener('click', addEmployee);
   document.getElementById('employeeInput').addEventListener('keydown', e => { if (e.key === 'Enter') addEmployee(); });
@@ -1635,6 +1655,25 @@ function setupEvents() {
     updateInstallHint('可以点击“保存到手机桌面”完成安装。');
   });
   window.addEventListener('resize', scheduleTableFit);
+}
+
+async function forceRefresh() {
+  showToast('正在刷新最新资源');
+  try {
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map(reg => reg.unregister()));
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(key => caches.delete(key)));
+    }
+  } catch (err) {
+    console.warn('刷新缓存清理失败，继续重新请求页面。', err);
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('_refresh', Date.now().toString());
+  location.replace(url.toString());
 }
 
 function switchMonth(delta) {
