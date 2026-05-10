@@ -575,6 +575,10 @@ table {
   border-spacing: 0;
   min-width: 0;
 }
+.table-wrap.fill-table table {
+  width: 100%;
+  table-layout: fixed;
+}
 th, td {
   padding: 9px 10px;
   border-right: 1px solid var(--line);
@@ -610,6 +614,12 @@ th:not(:first-child), td:not(:first-child) {
   max-width: 11em;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.table-wrap.fill-table th:not(:first-child),
+.table-wrap.fill-table td:not(:first-child) {
+  width: auto;
+  min-width: 0;
+  max-width: none;
 }
 tr:last-child td { border-bottom: 0; }
 th:last-child, td:last-child { border-right: 0; }
@@ -1342,6 +1352,23 @@ function renderAll() {
   renderWages();
 }
 
+function scheduleTableFit() {
+  requestAnimationFrame(fitTablesToWrapper);
+}
+
+function fitTablesToWrapper() {
+  document.querySelectorAll('.table-wrap').forEach(wrap => {
+    const table = wrap.querySelector('table');
+    if (!table) return;
+    wrap.classList.remove('fill-table');
+    const naturalWidth = table.getBoundingClientRect().width;
+    const availableWidth = wrap.clientWidth;
+    if (naturalWidth > 0 && availableWidth > 0 && naturalWidth < availableWidth - 1) {
+      wrap.classList.add('fill-table');
+    }
+  });
+}
+
 function renderMonth() {
   const nowYm = ymFromDate(new Date());
   const isCurrent = currentMonth === nowYm;
@@ -1496,6 +1523,7 @@ function renderHoursTable() {
   const grand = projects.reduce((sum, p) => sum + employees.reduce((s, emp) => s + hoursFor(p, emp), 0), 0);
   html += `<td>${formatHours(grand)}h</td></tr></tbody></table>`;
   box.innerHTML = html;
+  scheduleTableFit();
 }
 
 function renderWages() {
@@ -1532,6 +1560,7 @@ function renderWages() {
   const grand = projectTotals.reduce((sum, p) => sum + Number(p.settledTotal || 0), 0);
   html += `<td>${fmtMoney(grand)}</td></tr></tbody></table></div>`;
   area.innerHTML = html;
+  scheduleTableFit();
 }
 
 function setupEvents() {
@@ -1605,6 +1634,7 @@ function setupEvents() {
     deferredInstallPrompt = e;
     updateInstallHint('可以点击“保存到手机桌面”完成安装。');
   });
+  window.addEventListener('resize', scheduleTableFit);
 }
 
 function switchMonth(delta) {
